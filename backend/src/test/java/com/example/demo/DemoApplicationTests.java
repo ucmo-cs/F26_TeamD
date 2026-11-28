@@ -45,30 +45,35 @@ class DemoApplicationTests {
     }
 
     @Test
-    void acceptsValidUsername() {
-        Customer customer = customer("Alice_123");
+    void acceptsValidCustomerName() {
+        Customer customer = customer("John Doe");
 
         assertDoesNotThrow(() -> customerService.createCustomer(customer));
     }
 
     @Test
-    void rejectsUsernameWithWhitespace() {
-        assertInvalidUsername("Alice Smith");
+    void rejectsCustomerNameWithUnderscore() {
+        assertInvalidCustomerName("John_Doe");
     }
 
     @Test
-    void rejectsUsernameStartingWithNumber() {
-        assertInvalidUsername("1Alice");
+    void rejectsCustomerNameWithOneCharacterLastName() {
+        assertInvalidCustomerName("John D");
     }
 
     @Test
-    void rejectsUsernameShorterThanFiveCharacters() {
-        assertInvalidUsername("Ab_1");
+    void rejectsCustomerNameWithPartOverFiftyCharacters() {
+        assertInvalidCustomerName("JJJJJJJJJJOOOOOOOOOOHHHHHHHHHHNNNNNNNNNN DOE");
     }
 
     @Test
-    void rejectsUsernameLongerThanTwentyCharacters() {
-        assertInvalidUsername("Abcdefghijklmnopqrstu");
+    void rejectsCustomerNameWithoutSpace() {
+        assertInvalidCustomerName("JohnDoe");
+    }
+
+    @Test
+    void rejectsCustomerNameContainingNumbers() {
+        assertInvalidCustomerName("John Doe123");
     }
 
     //Caleb Test Case
@@ -104,13 +109,13 @@ class DemoApplicationTests {
     @Test
     void acceptsEmailWithAlphanumericUsername() {
         assertDoesNotThrow(() -> customerService.createCustomer(
-                customer("Alice_123", "John123@gmail.com")));
+                customer("John Doe", "John123@gmail.com")));
     }
 
     @Test
     void acceptsEmailWithUnderscoreInUsername() {
         assertDoesNotThrow(() -> customerService.createCustomer(
-                customer("Alice_123", "John_123@gmail.com")));
+                customer("John Doe", "John_123@gmail.com")));
     }
 
     @Test
@@ -131,24 +136,24 @@ class DemoApplicationTests {
     @Test
     void acceptsEmailWithSpecialCharactersInUsername() {
         assertDoesNotThrow(() -> customerService.createCustomer(
-                customer("Alice_123", "John!$%@gmail.com")));
+                customer("John Doe", "John!$%@gmail.com")));
     }
 
-    private void assertInvalidUsername(String username) {
+    private void assertInvalidCustomerName(String name) {
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
-                () -> customerService.createCustomer(customer(username)));
+                () -> customerService.createCustomer(customer(name)));
 
         assertEquals(400, exception.getStatusCode().value());
         assertEquals(
-                "Username must be 5-20 characters, start with a letter, and contain only letters, numbers & underscores",
+                "Customer name must contain a first and last name, each 2-50 characters, using only letters, apostrophes, or hyphens",
                 exception.getReason());
     }
 
     private void assertInvalidEmail(String email) {
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
-                () -> customerService.createCustomer(customer("Alice_123", email)));
+                () -> customerService.createCustomer(customer("John Doe", email)));
 
         assertEquals(400, exception.getStatusCode().value());
         assertEquals(

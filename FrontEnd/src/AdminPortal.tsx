@@ -363,6 +363,8 @@ function todayIso(): string {
     return `${now.getFullYear()}-${month}-${day}`;
 }
 
+const CUSTOMER_NAME_PATTERN = /^[A-Za-z'-]{2,50} [A-Za-z'-]{2,50}$/
+
 // Form for POST /api/admin/create-loan: creates a new customer and their first loan.
 // The backend generates the customer's temporary password and emails it to them.
 function NewLoanForm({onBack, onCreated}: { onBack: () => void; onCreated: () => void }) {
@@ -398,6 +400,10 @@ function NewLoanForm({onBack, onCreated}: { onBack: () => void; onCreated: () =>
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
         setError("")
+        if (customerMode === "new" && !CUSTOMER_NAME_PATTERN.test(name.trim())) {
+            setError("Customer name must include a first and last name, each at least 2 characters, separated by one space")
+            return
+        }
         if (customerMode === "new" && !/^[^\s@]{1,24}@[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)+$/.test(email.trim())) {
             setError("Email must have a username under 25 characters and a valid domain, with no spaces")
             return
@@ -479,6 +485,8 @@ function NewLoanForm({onBack, onCreated}: { onBack: () => void; onCreated: () =>
                             <label htmlFor="newName">Customer name</label>
                             <input id="newName" type="text" value={name} required
                                    onChange={(event) => setName(event.currentTarget.value)} />
+                            {name.trim() && !CUSTOMER_NAME_PATTERN.test(name.trim()) &&
+                                <p role="alert" className="customer-error">Customer name must include a first and last name, each at least 2 characters, separated by one space</p>}
                             <label htmlFor="newEmail">Email</label>
                             <input id="newEmail" type="email" value={email} required
                                    onChange={(event) => setEmail(event.currentTarget.value)} />

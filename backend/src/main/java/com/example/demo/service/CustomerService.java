@@ -17,8 +17,8 @@ public class CustomerService {
     // Allows us to access the customers table in MySQL
     private final CustomerRepository customerRepository;
 
-    private static final Pattern CUSTOMER_USERNAME =
-            Pattern.compile("[A-Za-z][A-Za-z0-9_]{4,19}");
+    private static final Pattern CUSTOMER_NAME =
+            Pattern.compile("[A-Za-z'-]{2,50} [A-Za-z'-]{2,50}");
     // Username may contain punctuation (except whitespace and @); domain labels
     // contain only letters/numbers and are separated by dots.
     private static final Pattern CUSTOMER_EMAIL = Pattern.compile(
@@ -35,10 +35,10 @@ public class CustomerService {
     }
 
     private void validateCustomerName(String name) {
-        if (!CUSTOMER_USERNAME.matcher(name).matches()) {
+        if (!CUSTOMER_NAME.matcher(name).matches()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Username must be 5-20 characters, start with a letter, and contain only letters, numbers & underscores"
+                    "Customer name must contain a first and last name, each 2-50 characters, using only letters, apostrophes, or hyphens"
             );
         }
     }
