@@ -478,3 +478,70 @@ button:hover
         padding: 26px 22px;
     }
 }
+.customer-shell {
+    display: flex;
+    min-height: 100vh;
+    background: var(--bg);
+}
+
+.customer-sidebar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex: 0 0 230px;
+    flex-direction: column;
+    min-height: 100vh;
+    box-sizing: border-box;
+    padding: 26px 16px 20px;
+    border-right: 1px solid rgb(255 255 255 / 10%);
+    background: #111d1b;
+}
+
+.customer-sidebar-heading {
+    padding: 0 12px 28px;
+    color: var(--accent);
+    font-family: 'Fraunces', serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.customer-nav { display: flex; flex-direction: column; gap: 8px; }
+.customer-sidebar .customer-nav-button {
+    width: 100%;
+    height: auto;
+    min-height: 46px;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    font: 600 0.95rem 'DM Sans', system-ui, sans-serif;
+}
+.customer-sidebar .customer-nav-button:hover,
+.customer-sidebar .customer-nav-button.active { background: rgb(230 180 80 / 13%); color: var(--accent); }
+.customer-sidebar .customer-nav-button.active { border-color: rgb(230 180 80 / 25%); }
+.customer-sidebar .customer-logout { margin-top: auto; color: #fca5a5; }
+.customer-sidebar .customer-logout:hover { background: rgb(248 113 113 / 12%); color: #fecaca; }
+.customer-shell .page.customerPortalPage { flex: 1; min-width: 0; padding: 88px 24px 32px; }
+.customer-shell .customerName { top: 20px; right: 28px; left: auto; text-align: right; }
+.customer-content { width: 100%; max-width: 1100px; }
+.customer-section-title { max-width: 1100px; margin: 0 auto; color: var(--text); }
+.customer-content.userInfoPanel { padding: 30px; }
+.customer-content.userInfoPanel p { margin: 18px 0; line-height: 1.6; }
+.customer-bank-info { margin-top: 30px; padding-top: 20px; border-top: 1px solid rgb(255 255 255 / 14%); }
+.customer-bank-info h3 { margin: 0 0 12px; color: skyblue; }
+.customer-content.userInfoPanel .customer-bank-info p { margin: 12px 0; }
+.customer-edit-button { margin-top: 16px; padding: 0 18px; }
+
+@media (max-width: 680px) {
+    .customer-shell { flex-direction: column; }
+    .customer-sidebar { position: static; flex: none; min-height: auto; padding: 14px; border-right: 0; border-bottom: 1px solid rgb(255 255 255 / 10%); }
+    .customer-sidebar-heading { padding: 0 6px 12px; }
+    .customer-nav { flex-direction: row; }
+    .customer-sidebar .customer-nav-button { flex: 1; text-align: center; }
+    .customer-sidebar .customer-logout { width: auto; margin: 10px 0 0 auto; }
+    .customer-shell .page.customerPortalPage { padding: 70px 14px 24px; }
+    .customer-shell .customerName { top: 20px; right: 16px; font-size: 1.35rem; }
+}

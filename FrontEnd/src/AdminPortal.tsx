@@ -48,6 +48,8 @@ type ExistingCustomer = {
     email: string;
 };
 
+type LoanSortKey = "customerName" | "customerEmail" | "amount" | "amountRemaining" | "interest" | "loanDurationYears" | "paymentFrequency" | "dateCreated";
+
 function toUnpaidLoan(loan: ApiUnpaidLoan, schedule?: ApiSchedule): UnpaidLoan {
     const frequency = schedule?.frequency.toUpperCase();
     return {
@@ -109,6 +111,8 @@ function AdminLanding({adminName}: {adminName: string}) {
     // the loan the admin is making a payment on (null = show the table)
     const [payingLoan, setPayingLoan] = useState<UnpaidLoan | null>(null)
     const [expandedLoanId, setExpandedLoanId] = useState<number | null>(null)
+    const [sortKey, setSortKey] = useState<LoanSortKey>("customerName")
+    const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
     // bump this to re-fetch loans (e.g. after creating a loan)
     const [loanReloadKey, setLoanReloadKey] = useState(0)
 
@@ -123,6 +127,23 @@ function AdminLanding({adminName}: {adminName: string}) {
             })
             .finally(() => setLoading(false));
     }, [loanReloadKey]);
+
+    const sortedLoans = [...loans].sort((left, right) => {
+        const first = left[sortKey];
+        const second = right[sortKey];
+        const comparison = typeof first === "string" && typeof second === "string"
+            ? first.localeCompare(second, undefined, {numeric: true, sensitivity: "base"})
+            : Number(first) - Number(second);
+        return sortDirection === "asc" ? comparison : -comparison;
+    });
+
+    function chooseSort(key: LoanSortKey) {
+        if (sortKey === key) setSortDirection((direction) => direction === "asc" ? "desc" : "asc");
+        else {
+            setSortKey(key);
+            setSortDirection("asc");
+        }
+    }
 
     // logout handler
     if (showHomePage){
@@ -179,19 +200,22 @@ function AdminLanding({adminName}: {adminName: string}) {
                         <table className="loanTable">
                             <thead>
                             <tr>
-                                <th>Customer</th>
-                                <th>Email</th>
-                                <th>Loan Amount</th>
-                                <th>Outstanding<br />Balance</th>
-                                <th>Interest</th>
-                                <th>Duration<br />(years)</th>
-                                <th>Payment <br /> Frequency</th>
-                                <th>Date Created</th>
+                                {([
+                                    ["customerName", "Customer name"], ["customerEmail", "Email"], ["amount", "Loan Amount"],
+                                    ["amountRemaining", "Outstanding Balance"], ["interest", "Interest"],
+                                    ["loanDurationYears", "Duration"], ["paymentFrequency", "Frequency"], ["dateCreated", "Date Created"],
+                                ] as [LoanSortKey, string][]).map(([key, label]) => (
+                                    <th key={key} aria-sort={sortKey === key ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}>
+                                        <button type="button" className="adminSortButton" onClick={() => chooseSort(key)}>
+                                            {label}{sortKey === key ? (sortDirection === "asc" ? " ↑" : " ↓") : ""}
+                                        </button>
+                                    </th>
+                                ))}
                                 <th>Payment</th>
                             </tr>
                             </thead>
                             <tbody>
-                            {loans.map((loan) => (
+                            {sortedLoans.map((loan) => (
                                 <Fragment key={loan.id}>
                                 <tr
                                     className="adminLoanRow"

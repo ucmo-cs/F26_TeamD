@@ -15,15 +15,22 @@ type Customer = {
     email: string;
     phone: string | null;
 };
+type BankAccount = {
+    bankName: string;
+    routingNumber: string;
+    accountNumber: string;
+};
 const CUSTOMER_API_URL = "http://localhost:8081/api/customers";
 
 
 function CustomerLanding({customerId}: {customerId: number}) {
     const [customer, setCustomer] = useState<Customer | null>(null);
+    const [bankAccount, setBankAccount] = useState<BankAccount | null>(null);
+    const [bankAccountLoadError, setBankAccountLoadError] = useState("");
     const [loans, setLoans] = useState<Loan[]>([]);
     const [loanLoadError, setLoanLoadError] = useState("");
     const [customerLoadError, setCustomerLoadError] = useState("");
-    const [showUserInfo, setShowUserInfo] = useState(true)
+    const [activeSection, setActiveSection] = useState<"loans" | "information">("loans")
     const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null);
     const [showPortal, setShowPortal] = useState(false)
     const [showInfoChangePortal, setShowInfoChangePortal] = useState(false);
@@ -41,6 +48,23 @@ function CustomerLanding({customerId}: {customerId: number}) {
                 setCustomerLoadError(error instanceof Error ? error.message : "Could not load customer information");
             });
     }, [customerId]);
+
+    useEffect(() => {
+        fetch(`http://localhost:8081/api/bank-accounts/customer/${customerId}`)
+            .then(async (response) => {
+                if (response.status === 404) return null;
+                if (!response.ok) throw new Error("Could not load bank information");
+                return await response.json() as BankAccount;
+            })
+            .then(setBankAccount)
+            .catch((error: unknown) => {
+                setBankAccountLoadError(error instanceof Error ? error.message : "Could not load bank information");
+            });
+    }, [customerId]);
+
+    function maskNumber(value: string): string {
+        return `****${value.slice(-4)}`;
+    }
 
     useEffect(() => {
         getLoansForCustomer(customerId)
@@ -63,7 +87,7 @@ function CustomerLanding({customerId}: {customerId: number}) {
     if(showInfoChangePortal){
         return (
             <ChangeCustomerInfoPortal
-            onBack={() => setShowInfoChangePortal(false)}
+            onBack={() => { setShowInfoChangePortal(false); setActiveSection("information"); }}
             />
         )
     }
@@ -77,30 +101,24 @@ function CustomerLanding({customerId}: {customerId: number}) {
                 }}/>);
     }
     return (
-        <main>
-            <div className="page customerPortalPage">
-                {/*welcome message for selected customer*/}
-                <p className="customerName">Welcome {customer?.name ?? "Customer"}</p>
-
-
-
-                {/*Show and hide the customer's loans*/}
-                <button
-                    type='button'
-                    className='button'
-                    onClick={() => setShowUserInfo(!showUserInfo)}>
-                    {showUserInfo ? "Hide Loans" : "Show Loans"}
-                </button>
-
-
-
-                {/*Information hidden under button*/}
-                {showUserInfo && (
-                    <section>
-
+            <main className="customer-shell">
+                <aside className="customer-sidebar" aria-label="Customer navigation">
+                    <div className="customer-sidebar-heading">Bank Portal</div>
+                    <nav className="customer-nav">
+                        <button type="button" className={activeSection === "loans" ? "customer-nav-button active" : "customer-nav-button"}
+                                aria-current={activeSection === "loans" ? "page" : undefined} onClick={() => setActiveSection("loans")}>My Loans</button>
+                        <button type="button" className={activeSection === "information" ? "customer-nav-button active" : "customer-nav-button"}
+                                aria-current={activeSection === "information" ? "page" : undefined} onClick={() => setActiveSection("information")}>User Information</button>
+                    </nav>
+                    <button type="button" className="customer-nav-button customer-logout" onClick={() => setShowPortal(true)}>Log out</button>
+                </aside>
+                <div className="page customerPortalPage">
+                    <p className="customerName">Welcome {customer?.name ?? "Customer"}</p>
+                    {activeSection === "loans" ? <section className="customer-content">
+                        <h1 className="customer-section-title">My Loans</h1>
                         {customerLoadError && <p role="alert">{customerLoadError}</p>}
                         {loanLoadError && <p role="alert">{loanLoadError}</p>}
-
+                        {!loanLoadError && loans.filter((loan) => loan.amountRemaining > 0).length === 0 && <p>No outstanding loans.</p>}
                         <table className="loanTable">
                             <thead>
                             <tr>
@@ -131,51 +149,27 @@ function CustomerLanding({customerId}: {customerId: number}) {
                             ))}
                             </tbody>
                         </table>
-
-                    </section>
-                )}
-
-
-                {/*<label htmlFor="loanId">Find loan by ID:</label>*/}
-                {/*<input*/}
-                {/*    id="loanId"*/}
-                {/*    type="number"*/}
-                {/*    value={loanId}*/}
-                {/*    onChange={event => {*/}
-                {/*        const value = event.currentTarget.value;*/}
-                {/*        setLoanId(value);*/}
-                {/*        setFoundLoan(value ? findLoanById(Number(value)) : undefined);*/}
-                {/*    }}*/}
-                {/*/>*/}
-                {/*{loanId && !foundLoan && <p role="status">No loan found with that ID.</p>}*/}
-                {/*{foundLoan && <LoanInfo loan={foundLoan} onMakePayment={() => setSelectedLoan(foundLoan)} />}*/}
-
-
-                {/*logout button*/}
-                <button
-                    type='button'
-                    className = 'button back'
-                    onClick={() => setShowPortal(true)}>Return To Main Menu
-                </button>
-                {/*User Information show/hide*/}
-                <button
-                    type='button'
-                    className='button'
-                    onClick={() => setShowInfoChangePortal(true)}
-                    >
-                        Change User Information
-                </button>
-                {customer && showInfoChangePortal && (
-                    <section className="userInfoPanel">
+                    </section> : <section className="userInfoPanel customer-content">
                         <h2>Customer Information</h2>
-                        <p>Customer ID: {customer.customerId}</p>
-                        <p>Name: {customer.name}</p>
-                        <p>Email: {customer.email}</p>
-                        <p>Phone: {customer.phone ?? "Not provided"}</p>
-                    </section>
-                )}
-            </div>
-        </main>
+                        {customerLoadError && <p role="alert">{customerLoadError}</p>}
+                        {customer && <>
+                            <p>Name: {customer.name}</p>
+                            <p>Email: {customer.email}</p><p>Phone: {customer.phone ?? "Not provided"}</p>
+                            <div className="customer-bank-info">
+                                <h3>Bank Information</h3>
+                                {bankAccountLoadError && <p role="alert">{bankAccountLoadError}</p>}
+                                {!bankAccountLoadError && !bankAccount && <p>No bank account connected.</p>}
+                                {bankAccount && <>
+                                    <p>Bank: {bankAccount.bankName}</p>
+                                    <p>Account number: {maskNumber(bankAccount.accountNumber)}</p>
+                                    <p>Routing number: {maskNumber(bankAccount.routingNumber)}</p>
+                                </>}
+                            </div>
+                            <button type="button" className="customer-edit-button" onClick={() => setShowInfoChangePortal(true)}>Change user information</button>
+                        </>}
+                    </section>}
+                </div>
+            </main>
     )
 }
 

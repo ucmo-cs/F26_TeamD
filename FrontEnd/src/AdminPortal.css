@@ -72,3 +72,28 @@
     color: lightgray;
     font-variant-numeric: tabular-nums;
 }
+.loanTable .adminSortButton {
+    display: inline;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+}
+
+.loanTable .adminSortButton:hover,
+.loanTable .adminSortButton:focus-visible {
+    color: var(--accent);
+    outline: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.page.loanPage .loanBox h1 {
+    line-height: 1.4;
+    margin-bottom: 24px;
+}
