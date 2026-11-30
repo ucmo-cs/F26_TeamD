@@ -78,6 +78,9 @@ function ChangeCustomerInfoPortal({customerId, onBack}: Props) {
     return(
         
         <main className ="page customer-info-page">
+            <button type="button" className="back" onClick={onBack}>
+                Back
+            </button>
             <section className="customer-info-card" aria-labelledby="profile-title">
                 <h1 id="profile-title">Update Profile</h1>
                 <p className="customer-info-intro">
