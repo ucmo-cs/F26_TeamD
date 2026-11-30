@@ -197,7 +197,18 @@ public class CustomerService {
 
         // Keep the original customer ID and hashed password unchanged
 
-        // Save the updated information to MySQL
+        System.out.println("updateCustomer password received: " + updatedCustomer.getPassword());
+
+        String newPassword = updatedCustomer.getPassword();
+        if(newPassword != null && !newPassword.isBlank()){
+
+            String passwordError = getPasswordError(newPassword);
+            if(passwordError != null){
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, passwordError);
+            }
+
+            existingCustomer.setPassword(passwordEncoder.encode(newPassword));
+        }
         return customerRepository.save(existingCustomer);
     }
 

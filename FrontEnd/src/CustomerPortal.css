@@ -545,3 +545,36 @@ button:hover
     .customer-shell .page.customerPortalPage { padding: 70px 14px 24px; }
     .customer-shell .customerName { top: 20px; right: 16px; font-size: 1.35rem; }
 }
+
+.password-field{
+  position: relative;
+}
+
+.password-field input{
+  width: 100%;
+  padding-right: 4.5rem;
+  box-sizing: border-box;
+}
+
+.password-reveal{
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.85rem;
+  opacity: 0.8;
+  user-select: none; 
+  touch-action: none;
+}
+
+.password-reveal:hover{
+  opacity: 1;
+}
+.customer-info-form .password-field button.password-reveal:hover {
+    background: none;
+    opacity: 1;
+}

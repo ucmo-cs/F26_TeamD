@@ -208,8 +208,7 @@ class DemoApplicationTests {
                 exception.getReason());
 
     }
-	private final CustomerService customerService = 
-		new CustomerService(mock(CustomerRepository.class));
+
 
 	@Test
 	@DisplayName("TC-2-01 | P1 | Valid password")

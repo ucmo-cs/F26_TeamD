@@ -87,6 +87,7 @@ function CustomerLanding({customerId}: {customerId: number}) {
     if(showInfoChangePortal){
         return (
             <ChangeCustomerInfoPortal
+            customerId={customerId}
             onBack={() => { setShowInfoChangePortal(false); setActiveSection("information"); }}
             />
         )
