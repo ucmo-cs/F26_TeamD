@@ -48,6 +48,16 @@ function ChangeCustomerInfoPortal({ onBack }: { onBack: () => void}) {
                         required
                     />
 
+                    <label htmlFor="customer-password">Password</label>
+                    <input
+                        id="customer-password"
+                        name="password"
+                        type="password"
+                        autoComplete="new-password"
+                        placeholder="password"
+                        required
+                    />
+
                     <div className="customer-info-actions">
                         <button className="customer-info-submit" type="submit">
                             Update Profile
