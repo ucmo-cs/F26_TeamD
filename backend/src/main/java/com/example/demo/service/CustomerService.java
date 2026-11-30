@@ -7,7 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-
+import java.util.regex.Pattern;
 import java.util.List;
 
 @Service
@@ -19,6 +19,31 @@ public class CustomerService {
     // Used to securely hash passwords before saving them
     private final BCryptPasswordEncoder passwordEncoder =
             new BCryptPasswordEncoder();
+
+    // //Regex pattern checking password for requirements.
+    private static final Pattern PASSWORD_PATTERN = Pattern.compile(
+        "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9\\s])\\S{8,20}$");
+
+    public boolean isValidPassword(String password){
+        return password != null && PASSWORD_PATTERN.matcher(password).matches();
+    }
+    private String getPasswordError(String password) {
+    if (password.matches(".*\\s.*"))
+        return "Password must not contain spaces.";
+    if (password.length() < 8)
+        return "Password must be at least 8 characters.";
+    if (password.length() > 20)
+        return "Password must be no more than 20 characters.";
+    if (!password.matches(".*[A-Z].*"))
+        return "Password must include an uppercase letter.";
+    if (!password.matches(".*[a-z].*"))
+        return "Password must include a lowercase letter.";
+    if (!password.matches(".*\\d.*"))
+        return "Password must include a number.";
+    if (!password.matches(".*[^A-Za-z0-9\\s].*"))
+        return "Password must include a special character.";
+    return null;
+}
 
     // Spring Boot automatically provides the repository
     public CustomerService(CustomerRepository customerRepository) {
@@ -53,6 +78,11 @@ public class CustomerService {
                     HttpStatus.BAD_REQUEST,
                     "Customer password is required"
             );
+        }
+
+        String passwordError = getPasswordError(customer.getPassword());
+        if(passwordError != null){
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, passwordError);
         }
 
         // Check whether the email already exists
