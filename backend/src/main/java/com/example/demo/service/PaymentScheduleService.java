@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -69,6 +70,36 @@ public class PaymentScheduleService {
     // Loans without a schedule are simply not in the list (no 404)
     public List<PaymentSchedule> getSchedulesByCustomerId(Integer customerId) {
         return paymentScheduleRepository.findByLoan_Customer_CustomerId(customerId);
+    }
+
+    // Save a customer's selected repayment frequency, creating the schedule if needed.
+    public PaymentSchedule saveLoanFrequency(Integer loanId, String requestedFrequency) {
+        String frequency = requestedFrequency == null ? "" : requestedFrequency.toUpperCase();
+        if (!frequency.equals("MONTHLY") && !frequency.equals("BIWEEKLY") && !frequency.equals("WEEKLY")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Frequency must be MONTHLY, BIWEEKLY, or WEEKLY");
+        }
+
+        Loan loan = loanRepository.findById(loanId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Loan not found"));
+        int remainingMonths = loanCalculator.calculateRemainingMonths(loan.getLoanDate(), loan.getLoanTermMonths());
+        if (remainingMonths <= 0 || loan.getRemainingBalance().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Loan is not available for scheduling");
+        }
+
+        BigDecimal minimumPayment = loanCalculator.calculateMinimumPayment(
+                loan.getRemainingBalance(), loan.getInterestRate(), remainingMonths, frequency);
+        PaymentSchedule schedule = paymentScheduleRepository.findByLoan_LoanId(loanId)
+                .orElseGet(PaymentSchedule::new);
+        schedule.setLoan(loan);
+        schedule.setFrequency(frequency);
+        schedule.setPaymentAmount(minimumPayment);
+        schedule.setNextPaymentDate(switch (frequency) {
+            case "WEEKLY" -> LocalDate.now().plusWeeks(1);
+            case "BIWEEKLY" -> LocalDate.now().plusWeeks(2);
+            default -> LocalDate.now().plusMonths(1);
+        });
+        return paymentScheduleRepository.save(schedule);
     }
 
     // POST: Create a new payment schedule

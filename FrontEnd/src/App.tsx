@@ -12,7 +12,7 @@ function App() {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [loginError, setLoginError] = useState("")
-  const [session, setSession] = useState<{role: "customer" | "admin"; id: number; displayName: string} | null>(null)
+  const [session, setSession] = useState<{role: "customer" | "admin"; id: number; displayName: string; mustChangePassword?: boolean; currentPassword?: string} | null>(null)
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -24,12 +24,16 @@ function App() {
         body: JSON.stringify({ username, password }),
       })
       if (!response.ok) throw new Error("Login failed. Check your username/email and password.")
-      setSession(await response.json())
+      setSession({ ...await response.json(), currentPassword: password })
     } catch (error) {
       setLoginError(error instanceof Error ? error.message : "Could not connect to the server")
     }
   }
 
+  if (session?.role === "customer" && session.mustChangePassword) return <InitialPasswordChange
+    customerId={session.id}
+    currentPassword={session.currentPassword ?? ""}
+    onComplete={() => setSession({ ...session, mustChangePassword: false, currentPassword: undefined })} />
   if (session?.role === "customer") return <CustomerLanding customerId={session.id} />
   if (session?.role === "admin") return <AdminLanding adminName={session.displayName} />
 
@@ -162,6 +166,45 @@ function App() {
     //   <section id="spacer"></section>
     // </>
   
+}
+
+function InitialPasswordChange({ customerId, currentPassword, onComplete }: {
+  customerId: number; currentPassword: string; onComplete: () => void;
+}) {
+  const [newPassword, setNewPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [error, setError] = useState("")
+  const [saving, setSaving] = useState(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError("")
+    if (newPassword !== confirmPassword) { setError("Passwords do not match."); return }
+    setSaving(true)
+    try {
+      const response = await fetch("http://localhost:8081/api/auth/change-temporary-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customerId, currentPassword, newPassword }),
+      })
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { message?: string } | null
+        throw new Error(body?.message || "Could not update password.")
+      }
+      onComplete()
+    } catch (changeError) {
+      setError(changeError instanceof Error ? changeError.message : "Could not update password.")
+    } finally { setSaving(false) }
+  }
+
+  return <div className="page"><form className="login-form" onSubmit={handleSubmit}>
+    <h1>Create your password</h1>
+    <p className="login-subtitle">Choose a new password to continue. Use 8–20 characters with an uppercase letter, lowercase letter, number, and special character.</p>
+    <div className="field"><label htmlFor="new-password">New password</label><input id="new-password" type="password" autoComplete="new-password" required value={newPassword} onChange={(event) => setNewPassword(event.currentTarget.value)} /></div>
+    <div className="field"><label htmlFor="confirm-password">Confirm new password</label><input id="confirm-password" type="password" autoComplete="new-password" required value={confirmPassword} onChange={(event) => setConfirmPassword(event.currentTarget.value)} /></div>
+    {error && <p role="alert">{error}</p>}
+    <button type="submit" className="login-button" disabled={saving}>{saving ? "Saving..." : "Set password"}</button>
+  </form></div>
 }
 
 export default App

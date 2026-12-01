@@ -154,6 +154,24 @@ public class CustomerService {
                 ));
     }
 
+    public void changeTemporaryPassword(Integer customerId, String currentPassword, String newPassword) {
+        Customer customer = getCustomerById(customerId);
+        if (!customer.isMustChangePassword()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "This account does not require an initial password change");
+        }
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, customer.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Temporary password is incorrect");
+        }
+        String passwordError = getPasswordError(newPassword == null ? "" : newPassword);
+        if (passwordError != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, passwordError);
+        }
+        customer.setPassword(passwordEncoder.encode(newPassword));
+        customer.setMustChangePassword(false);
+        customerRepository.save(customer);
+    }
+
 
     // PUT: Update an existing customer's information
     public Customer updateCustomer(Integer customerId, Customer updatedCustomer) {

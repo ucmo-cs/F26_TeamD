@@ -18,9 +18,13 @@ CREATE TABLE `customers` (
     `email` varchar(150) NOT NULL,
     `phone` varchar(20) DEFAULT NULL,
     `password` varchar(255) NOT NULL,
+    `must_change_password` BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (`customer_id`),
     UNIQUE KEY `email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- For an existing database, run once:
+-- ALTER TABLE customers ADD COLUMN must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE `admin` (
   `Admin_id` int NOT NULL AUTO_INCREMENT,

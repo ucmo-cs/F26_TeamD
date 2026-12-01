@@ -75,6 +75,7 @@
     font-family: 'Fraunces', serif;
     font-weight: bolder;
     margin: 0 0 16px;
+    text-align: center;
 }
 .loanTable
 {
@@ -224,7 +225,6 @@ button:hover
 {
     color: black;
     background-color: lightgray;
-    font-weight: bolder;
 }
 
 .back
@@ -534,6 +534,14 @@ button:hover
 .customer-bank-info h3 { margin: 0 0 12px; color: skyblue; }
 .customer-content.userInfoPanel .customer-bank-info p { margin: 12px 0; }
 .customer-edit-button { margin-top: 16px; padding: 0 18px; }
+.customer-bank-form { display: grid; gap: 12px; width: min(100%, 460px); margin: 16px auto; }
+.customer-bank-form label { display: grid; gap: 6px; text-align: left; }
+.customer-bank-form input { min-height: 42px; padding: 8px 10px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 6px; background: rgb(0 0 0 / 15%); color: var(--text); }
+.customer-bank-form button { justify-self: center; padding: 0 16px; }
+.loan-frequency-row td { padding: 18px; background: rgb(255 255 255 / 4%); }
+.loan-frequency-picker { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.loan-frequency-picker select { min-height: 40px; padding: 6px 10px; }
+.loan-frequency-picker button { box-sizing: border-box; width: 168px; height: 42px; margin: 0; padding: 0 12px; font-family: inherit; font-size: 0.95rem; font-weight: 600; }
 
 @media (max-width: 680px) {
     .customer-shell { flex-direction: column; }

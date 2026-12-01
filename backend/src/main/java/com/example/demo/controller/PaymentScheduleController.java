@@ -6,6 +6,7 @@ import com.example.demo.service.PaymentScheduleService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 // Handles HTTP requests for payment schedules
 @RestController
@@ -56,6 +57,13 @@ public class PaymentScheduleController {
 
         return paymentScheduleService.updateSchedule(
                 loanId, updatedSchedule);
+    }
+
+    @PutMapping("/loan/{loanId}/frequency")
+    public PaymentSchedule saveLoanFrequency(
+            @PathVariable Integer loanId,
+            @RequestBody Map<String, String> request) {
+        return paymentScheduleService.saveLoanFrequency(loanId, request.get("frequency"));
     }
 
 

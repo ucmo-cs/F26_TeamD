@@ -137,7 +137,7 @@ public class LoanService {
     // POST: Apply a payment to a loan
     // The backend subtracts the amount itself, so the client can't set an arbitrary balance.
     // The minimum payment is checked on the frontend (CustomerPortal / LoanService.tsx).
-    public Loan makePayment(Integer id, BigDecimal amount) {
+    public Loan makePayment(Integer id, BigDecimal amount, String requestedFrequency) {
 
         // Find the existing loan
         Loan loan = loanRepository.findById(id)
@@ -173,7 +173,11 @@ public class LoanService {
 
         String frequency = paymentScheduleRepository.findByLoan_LoanId(id)
                 .map(PaymentSchedule::getFrequency)
-                .orElse("MONTHLY");
+                .orElse(requestedFrequency == null ? "MONTHLY" : requestedFrequency.toUpperCase());
+        if (!frequency.equals("MONTHLY") && !frequency.equals("BIWEEKLY") && !frequency.equals("WEEKLY")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Frequency must be MONTHLY, BIWEEKLY, or WEEKLY");
+        }
         BigDecimal minimumPayment = loanCalculator.calculateMinimumPayment(
                 loan.getOriginalAmount(), loan.getInterestRate(), loan.getLoanTermMonths(), frequency);
         // Keep the scheduled minimum fixed; allow a smaller final payment to clear the remaining balance.

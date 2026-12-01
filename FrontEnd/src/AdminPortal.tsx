@@ -176,9 +176,10 @@ function AdminLanding({adminName}: {adminName: string}) {
     }
 
     return (
-        <main>
-            <div className="page customerPortalPage">
-                {/*welcome message for the admin*/}
+        <main className="customer-shell admin-shell">
+            <button type="button" className="customer-nav-button customer-logout admin-logout"
+                    onClick={() => setShowHomePage(true)}>Log out</button>
+            <div className="page customerPortalPage adminPortalPage">
                 <p className="customerName">Welcome {adminName}</p>
 
                 {/*open the form to create a new customer and loan*/}
@@ -275,13 +276,6 @@ function AdminLanding({adminName}: {adminName: string}) {
                     )}
                 </section>
 
-                {/*logout button*/}
-                <button
-                    type="button"
-                    className="button back"
-                    onClick={() => setShowHomePage(true)}>
-                    Return To Main Menu
-                </button>
             </div>
         </main>
     )

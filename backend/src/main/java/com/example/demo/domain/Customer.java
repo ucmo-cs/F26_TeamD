@@ -41,5 +41,8 @@ public class Customer {
     @Column(name = "password", nullable = false)
     private String password;
 
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword;
+
 
 }

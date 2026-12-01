@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.List;
 import java.util.Map;
 
@@ -57,14 +58,17 @@ public class LoanController {
     }
 
     // POST: Make a payment on a loan
-    // Example URL: /api/loans/1/payments   body: {"amount": 500.00}
+    // Example URL: /api/loans/1/payments   body: {"amount": 500.00, "frequency": "WEEKLY"}
     // Returns the loan with its new remaining balance
     @PostMapping("/{id}/payments")
     public Loan makePayment(
             @PathVariable Integer id,
-            @RequestBody Map<String, BigDecimal> request) {
-
-        return loanService.makePayment(id, request.get("amount"));
+            @RequestBody Map<String, Object> request) {
+        Object amountValue = request.get("amount");
+        BigDecimal amount = amountValue instanceof Number
+                ? new BigDecimal(amountValue.toString()) : null;
+        String frequency = request.get("frequency") instanceof String value ? value : null;
+        return loanService.makePayment(id, amount, frequency);
     }
 
     // PUT: Update a loan's remaining balance

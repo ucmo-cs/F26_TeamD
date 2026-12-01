@@ -106,7 +106,10 @@ export async function processPayment(loan: Loan, amount: number): Promise<Loan> 
     const response = await fetch(`${API_URL}/loans/${loan.id}/payments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: Math.round(amount * 100) / 100 }),
+        body: JSON.stringify({
+            amount: Math.round(amount * 100) / 100,
+            frequency: loan.paymentFrequency === "unscheduled" ? "monthly" : loan.paymentFrequency,
+        }),
     });
     if (!response.ok) {
         const error = await response.json().catch(() => null) as { message?: string } | null;
@@ -115,6 +118,18 @@ export async function processPayment(loan: Loan, amount: number): Promise<Loan> 
 
     const updated: ApiLoan = await response.json();
     return { ...loan, amountRemaining: Number(updated.remainingBalance) };
+}
+
+export async function saveLoanFrequency(loanId: number, frequency: Exclude<PaymentFrequency, "unscheduled">): Promise<void> {
+    const response = await fetch(`${API_URL}/payment-schedules/loan/${loanId}/frequency`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ frequency }),
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null) as { message?: string } | null;
+        throw new Error(error?.message || "Could not save payment frequency");
+    }
 }
 
 // throws an Error with a user-facing message if the payment isn't allowed

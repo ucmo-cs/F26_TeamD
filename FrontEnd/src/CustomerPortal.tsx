@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import {Fragment, useEffect, useState, type FormEvent} from 'react'
 import './CustomerPortal.css'
 import ChangeCustomerInfoPortal from './ChangeCustomerInfoPortal'
 import App from './App.tsx'
@@ -8,6 +8,7 @@ import { calculateMinimumPayment} from "./LoanControler/LoanService.tsx"
 import { processPayment } from "./LoanControler/LoanService.tsx";
 import { formatLoanDate} from "./LoanControler/LoanService.tsx";
 import { formatPaymentFrequency } from "./LoanControler/LoanService.tsx";
+import { saveLoanFrequency } from "./LoanControler/LoanService.tsx";
 
 type Customer = {
     customerId: number;
@@ -27,11 +28,21 @@ function CustomerLanding({customerId}: {customerId: number}) {
     const [customer, setCustomer] = useState<Customer | null>(null);
     const [bankAccount, setBankAccount] = useState<BankAccount | null>(null);
     const [bankAccountLoadError, setBankAccountLoadError] = useState("");
+    const [editingBankAccount, setEditingBankAccount] = useState(false);
+    const [bankNameInput, setBankNameInput] = useState("");
+    const [routingNumberInput, setRoutingNumberInput] = useState("");
+    const [accountNumberInput, setAccountNumberInput] = useState("");
+    const [bankAccountSaveError, setBankAccountSaveError] = useState("");
+    const [savingBankAccount, setSavingBankAccount] = useState(false);
     const [loans, setLoans] = useState<Loan[]>([]);
     const [loanLoadError, setLoanLoadError] = useState("");
     const [customerLoadError, setCustomerLoadError] = useState("");
     const [activeSection, setActiveSection] = useState<"loans" | "information">("loans")
     const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null);
+    const [frequencyLoanId, setFrequencyLoanId] = useState<number | null>(null);
+    const [chosenFrequency, setChosenFrequency] = useState<"weekly" | "biweekly" | "monthly">("monthly");
+    const [frequencySaveError, setFrequencySaveError] = useState("");
+    const [savingFrequency, setSavingFrequency] = useState(false);
     const [showPortal, setShowPortal] = useState(false)
     const [showInfoChangePortal, setShowInfoChangePortal] = useState(false);
     // bump this to re-fetch loans (e.g. after a payment)
@@ -64,6 +75,46 @@ function CustomerLanding({customerId}: {customerId: number}) {
 
     function maskNumber(value: string): string {
         return `****${value.slice(-4)}`;
+    }
+
+    async function saveBankAccount(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        setSavingBankAccount(true);
+        setBankAccountSaveError("");
+        try {
+            const response = await fetch(`http://localhost:8081/api/bank-accounts/customer/${customerId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ bankName: bankNameInput.trim(), routingNumber: routingNumberInput, accountNumber: accountNumberInput }),
+            });
+            if (!response.ok) {
+                const message = await response.text();
+                throw new Error(message || "Could not save bank information");
+            }
+            setBankAccount(await response.json() as BankAccount);
+            setEditingBankAccount(false);
+            setRoutingNumberInput("");
+            setAccountNumberInput("");
+        } catch (error) {
+            setBankAccountSaveError(error instanceof Error ? error.message : "Could not save bank information");
+        } finally {
+            setSavingBankAccount(false);
+        }
+    }
+
+    async function continueWithFrequency(loan: Loan) {
+        setSavingFrequency(true);
+        setFrequencySaveError("");
+        try {
+            await saveLoanFrequency(loan.id, chosenFrequency);
+            setSelectedLoan({ ...loan, paymentFrequency: chosenFrequency });
+            setFrequencyLoanId(null);
+            setLoanReloadKey((key) => key + 1);
+        } catch (error) {
+            setFrequencySaveError(error instanceof Error ? error.message : "Could not save payment frequency");
+        } finally {
+            setSavingFrequency(false);
+        }
     }
 
     useEffect(() => {
@@ -116,7 +167,7 @@ function CustomerLanding({customerId}: {customerId: number}) {
                 <div className="page customerPortalPage">
                     <p className="customerName">Welcome {customer?.name ?? "Customer"}</p>
                     {activeSection === "loans" ? <section className="customer-content">
-                        <h1 className="customer-section-title">My Loans</h1>
+                        <h2 className="customer-section-title">Your Loans</h2>
                         {customerLoadError && <p role="alert">{customerLoadError}</p>}
                         {loanLoadError && <p role="alert">{loanLoadError}</p>}
                         {!loanLoadError && loans.filter((loan) => loan.amountRemaining > 0).length === 0 && <p>No outstanding loans.</p>}
@@ -134,7 +185,8 @@ function CustomerLanding({customerId}: {customerId: number}) {
                             </thead>
                             <tbody>
                             {loans.filter((loan) => loan.amountRemaining > 0).map((loan) => (
-                                <tr key={loan.id}>
+                                <Fragment key={loan.id}>
+                                <tr>
                                     <td>${loan.amount.toLocaleString()}</td>
                                     <td>{loan.interest}%</td>
                                     <td>${loan.amountRemaining.toLocaleString()}</td>
@@ -142,11 +194,23 @@ function CustomerLanding({customerId}: {customerId: number}) {
                                     <td>{formatPaymentFrequency(loan.paymentFrequency)}</td>
                                     <td>{formatLoanDate(loan.dateCreated)}</td>
                                     <td>
-                                        <button className="payment" onClick={() => setSelectedLoan(loan)}>
+                                        <button className="payment" onClick={() => loan.paymentFrequency === "unscheduled" ? (setChosenFrequency("monthly"), setFrequencyLoanId(frequencyLoanId === loan.id ? null : loan.id)) : setSelectedLoan(loan)}>
                                             Make a Payment
                                         </button>
                                     </td>
                                 </tr>
+                                {frequencyLoanId === loan.id && <tr className="loan-frequency-row"><td colSpan={7}>
+                                    <div className="loan-frequency-picker">
+                                        <label htmlFor={`frequency-${loan.id}`}>Choose payment frequency</label>
+                                        <select id={`frequency-${loan.id}`} value={chosenFrequency} onChange={(event) => setChosenFrequency(event.currentTarget.value as typeof chosenFrequency)}>
+                                            <option value="weekly">Weekly</option><option value="biweekly">Bi-weekly</option><option value="monthly">Monthly</option>
+                                        </select>
+                                        {frequencySaveError && <p role="alert">{frequencySaveError}</p>}
+                                        <button type="button" className="payment" disabled={savingFrequency} onClick={() => continueWithFrequency(loan)}>{savingFrequency ? "Saving..." : "Continue to payment"}</button>
+                                        <button type="button" onClick={() => setFrequencyLoanId(null)}>Cancel</button>
+                                    </div>
+                                </td></tr>}
+                                </Fragment>
                             ))}
                             </tbody>
                         </table>
@@ -156,25 +220,33 @@ function CustomerLanding({customerId}: {customerId: number}) {
                         {customer && <>
                             <p>Name: {customer.name}</p>
                             <p>Email: {customer.email}</p><p>Phone: {customer.phone ?? "Not provided"}</p>
+                            <button type="button" className="customer-edit-button" onClick={() => setShowInfoChangePortal(true)}>Change user information</button>
                             <div className="customer-bank-info">
                                 <h3>Bank Information</h3>
                                 {bankAccountLoadError && <p role="alert">{bankAccountLoadError}</p>}
-                                {!bankAccountLoadError && !bankAccount && <p>No bank account connected.</p>}
-                                {bankAccount && <>
+                                {!bankAccountLoadError && !bankAccount && !editingBankAccount && <p>No bank account connected.</p>}
+                                {bankAccount && !editingBankAccount && <>
                                     <p>Bank: {bankAccount.bankName}</p>
                                     <p>Account number: {maskNumber(bankAccount.accountNumber)}</p>
                                     <p>Routing number: {maskNumber(bankAccount.routingNumber)}</p>
                                 </>}
+                                {editingBankAccount && <form className="customer-bank-form" onSubmit={saveBankAccount}>
+                                    <label>Bank name<input value={bankNameInput} onChange={(event) => setBankNameInput(event.currentTarget.value)} required maxLength={100} /></label>
+                                    <label>Routing number<input inputMode="numeric" pattern="[0-9]{9}" maxLength={9} value={routingNumberInput} onChange={(event) => setRoutingNumberInput(event.currentTarget.value)} placeholder={bankAccount ? "Enter new 9-digit routing number" : "9 digits"} required /></label>
+                                    <label>Account number<input inputMode="numeric" pattern="[0-9]{4,17}" maxLength={17} value={accountNumberInput} onChange={(event) => setAccountNumberInput(event.currentTarget.value)} placeholder={bankAccount ? "Enter new account number" : "4–17 digits"} required /></label>
+                                    {bankAccount && <p>For security, enter the routing and account numbers again to replace them.</p>}
+                                    {bankAccountSaveError && <p role="alert">{bankAccountSaveError}</p>}
+                                    <button type="submit" disabled={savingBankAccount}>{savingBankAccount ? "Saving…" : "Save bank information"}</button>
+                                    <button type="button" onClick={() => { setEditingBankAccount(false); setBankAccountSaveError(""); }}>Cancel</button>
+                                </form>}
                             </div>
-                            <button type="button" className="customer-edit-button" onClick={() => setShowInfoChangePortal(true)}>Change user information</button>
+                            {!editingBankAccount && <button type="button" className="customer-edit-button" onClick={() => { setBankNameInput(bankAccount?.bankName ?? ""); setEditingBankAccount(true); }}> {bankAccount ? "Change bank information" : "Add bank information"}</button>}
                         </>}
                     </section>}
                 </div>
             </main>
     )
 }
-
-
 
 //display page to user displaying selected loan information
 function LoanPayment({ loan, onBack }: { loan: Loan; onBack: () => void }) {

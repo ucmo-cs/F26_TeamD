@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.service.LoginService;
+import com.example.demo.service.CustomerService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -16,9 +17,11 @@ import java.util.Map;
 public class AuthController {
 
     private final LoginService loginService;
+    private final CustomerService customerService;
 
-    public AuthController(LoginService loginService) {
+    public AuthController(LoginService loginService, CustomerService customerService) {
         this.loginService = loginService;
+        this.customerService = customerService;
     }
 
     // POST /api/auth/login  body: {"username": "...", "password": "..."}
@@ -42,10 +45,23 @@ public class AuthController {
             return ResponseEntity.ok(Map.of(
                     "role", "customer",
                     "id", customer.get().getCustomerId(),
-                    "displayName", customer.get().getName()));
+                    "displayName", customer.get().getName(),
+                    "mustChangePassword", customer.get().isMustChangePassword()));
         }
 
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(Map.of("message", "Invalid username or password"));
+    }
+
+    @PostMapping("/change-temporary-password")
+    public ResponseEntity<Void> changeTemporaryPassword(@RequestBody Map<String, String> request) {
+        try {
+            Integer customerId = Integer.valueOf(request.get("customerId"));
+            customerService.changeTemporaryPassword(customerId,
+                    request.get("currentPassword"), request.get("newPassword"));
+            return ResponseEntity.noContent().build();
+        } catch (NumberFormatException | NullPointerException error) {
+            return ResponseEntity.badRequest().build();
+        }
     }
 }
