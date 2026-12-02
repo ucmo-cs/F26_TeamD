@@ -124,7 +124,13 @@
 /* Admin loan details page (opened by clicking a table row) */
 .loanBox.adminLoanDetailsBox
 {
-    width: min(560px, calc(100% - 48px));
+    box-sizing: border-box;
+    width: min(720px, 100%);
+}
+.adminLoanDetailsBox p span,
+.adminLoanDetailsBox p strong
+{
+    white-space: nowrap;
 }
 .adminLoanDetailsBox h2
 {
