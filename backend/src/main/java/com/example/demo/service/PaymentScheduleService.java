@@ -32,6 +32,25 @@ public class PaymentScheduleService {
         this.loanCalculator = loanCalculator;
     }
 
+    // Monthly payments are limited to days 1-28 so the date exists in every month.
+    private static final int LAST_MONTHLY_DAY = 28;
+
+    // The first payment date sets the recurrence: the same date every month (MONTHLY)
+    // or the same day of the week (WEEKLY / BIWEEKLY). It can't be in the past.
+    private void validateNextPaymentDate(LocalDate date, String frequency) {
+        if (date == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Next payment date is required");
+        }
+        if (date.isBefore(LocalDate.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The first payment date can't be in the past");
+        }
+        if ("MONTHLY".equals(frequency) && date.getDayOfMonth() > LAST_MONTHLY_DAY) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Monthly payments must be on day 1-" + LAST_MONTHLY_DAY + " of the month");
+        }
+    }
+
     // GET: Find a payment schedule using the loan ID
     public PaymentSchedule getScheduleByLoanId(Integer loanId) {
 
@@ -97,7 +116,11 @@ public class PaymentScheduleService {
         schedule.setNextPaymentDate(switch (frequency) {
             case "WEEKLY" -> LocalDate.now().plusWeeks(1);
             case "BIWEEKLY" -> LocalDate.now().plusWeeks(2);
-            default -> LocalDate.now().plusMonths(1);
+            default -> {
+                LocalDate next = LocalDate.now().plusMonths(1);
+                yield next.getDayOfMonth() > LAST_MONTHLY_DAY
+                        ? next.withDayOfMonth(LAST_MONTHLY_DAY) : next;
+            }
         });
         return paymentScheduleRepository.save(schedule);
     }
@@ -156,14 +179,8 @@ public class PaymentScheduleService {
             );
         }
 
-        // Require a next payment date
-        if (schedule.getNextPaymentDate() == null) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Next payment date is required"
-            );
-        }
+        // Require a valid first payment date
+        validateNextPaymentDate(schedule.getNextPaymentDate(), frequency);
 
         // Calculate how many months are left on the loan
         int remainingMonths = loanCalculator.calculateRemainingMonths(
@@ -236,14 +253,8 @@ public class PaymentScheduleService {
             );
         }
 
-        // Validate next payment date
-        if (updatedSchedule.getNextPaymentDate() == null) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Next payment date is required"
-            );
-        }
+        // Validate the first payment date
+        validateNextPaymentDate(updatedSchedule.getNextPaymentDate(), frequency);
 
         // Get the loan connected to this payment schedule
         Loan loan = existingSchedule.getLoan();

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import CustomerLanding from './CustomerPortal'
 import './App.css'
 import AdminLanding from "./AdminPortal.tsx";
+import BankLogo from "./BankLogo.tsx";
 // import {BrowserRouter, Routes, Route, useNavigate} from 'react-router-dom'
 // import heroImg from './assets/hero.png'
 // import reactLogo from './assets/react.svg'
@@ -40,6 +41,7 @@ function App() {
   return (
     <div className="page">
       <form className="login-form" onSubmit={handleLogin}>
+          <BankLogo size={52} />
           <h1>Welcome back!</h1>
           <p className="login-subtitle">Sign in to your account</p>
         <div className="field">
@@ -198,6 +200,7 @@ function InitialPasswordChange({ customerId, currentPassword, onComplete }: {
   }
 
   return <div className="page"><form className="login-form" onSubmit={handleSubmit}>
+    <BankLogo size={52} />
     <h1>Create your password</h1>
     <p className="login-subtitle">Choose a new password to continue. Use 8–20 characters with an uppercase letter, lowercase letter, number, and special character.</p>
     <div className="field"><label htmlFor="new-password">New password</label><input id="new-password" type="password" autoComplete="new-password" required value={newPassword} onChange={(event) => setNewPassword(event.currentTarget.value)} /></div>

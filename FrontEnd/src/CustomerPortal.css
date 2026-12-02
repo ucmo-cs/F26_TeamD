@@ -586,3 +586,78 @@ button:hover
     background: none;
     opacity: 1;
 }
+
+/* Customer loan table: fit beside the sidebar instead of a fixed width.
+   Cells may wrap; the wrapper scrolls sideways only if the window is narrower still. */
+.customerTableWrap
+{
+    width: 100%;
+    margin: 24px auto;
+    overflow-x: auto;
+}
+.customerTableWrap .loanTable
+{
+    /* stay a real table even under the 900px rule that makes .loanTable a block,
+       so it is never cropped; the wrapper scrolls instead */
+    display: table;
+    max-width: none;
+    width: 100%;
+    min-width: min-content; /* never clip columns; the wrapper scrolls instead */
+    margin: 0;
+}
+.customerTableWrap .loanTable th,
+.customerTableWrap .loanTable td
+{
+    padding: 10px 7px;
+    white-space: normal;
+}
+/* money columns: Loan Amount, Outstanding Balance, Min. Monthly Payment */
+.customerTableWrap .loanTable td:nth-child(1),
+.customerTableWrap .loanTable td:nth-child(3),
+.customerTableWrap .loanTable td:nth-child(8)
+{
+    white-space: nowrap;
+}
+/* Action column (a class, not a column number, so adding columns can't break it).
+   The frequency picker row has its own buttons and isn't affected. */
+.customerTableWrap .loanTable td.loan-actions .payment
+{
+    display: block;
+    white-space: normal; /* "Make a / Payment" on two lines to save width */
+    width: 90px;
+    margin: 0 auto;
+}
+/* "Make a Payment" and "Schedule" stacked */
+.customerTableWrap .loanTable td.loan-actions .payment + .payment
+{
+    margin-top: 8px;
+}
+
+/* Schedule Payments screen */
+.schedule-form h2
+{
+    margin: 0 0 16px;
+    color: skyblue;
+    font-size: 1.2rem;
+}
+.schedule-form select
+{
+    box-sizing: border-box;
+    width: 100%;
+    margin-bottom: 12px;
+    padding: 12px 14px;
+    border: 1px solid #555;
+    border-radius: 8px;
+    background-color: #2e303a;
+    color: var(--text);
+    font: inherit;
+}
+.schedule-minimum
+{
+    margin: 0 0 16px;
+    color: lightgray;
+}
+.schedule-minimum strong
+{
+    color: white;
+}

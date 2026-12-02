@@ -2,13 +2,16 @@ import {Fragment, useEffect, useState, type FormEvent} from 'react'
 import './CustomerPortal.css'
 import ChangeCustomerInfoPortal from './ChangeCustomerInfoPortal'
 import App from './App.tsx'
+import LoanDetailsPage from './LoanDetailsPage.tsx'
+import BankLogo from './BankLogo.tsx'
 import {getLoansForCustomer} from "./LoanControler/LoanService.tsx";
 import type {Loan} from "./LoanControler/LoanService.tsx";
-import { calculateMinimumPayment} from "./LoanControler/LoanService.tsx"
+import { calculateMinimumPayment, calculateMinimumMonthlyPayment } from "./LoanControler/LoanService.tsx"
 import { processPayment } from "./LoanControler/LoanService.tsx";
-import { formatLoanDate} from "./LoanControler/LoanService.tsx";
-import { formatPaymentFrequency } from "./LoanControler/LoanService.tsx";
-import { saveLoanFrequency } from "./LoanControler/LoanService.tsx";
+import { formatLoanDate, formatShortDate } from "./LoanControler/LoanService.tsx";
+import { formatPaymentFrequency, formatPayoffDate } from "./LoanControler/LoanService.tsx";
+import { saveLoanFrequency, getPayoffDate } from "./LoanControler/LoanService.tsx";
+import { calculateScheduleMinimum, nextPaymentDateFromToday, saveSchedule, todayIso } from "./LoanControler/LoanService.tsx";
 
 type Customer = {
     customerId: number;
@@ -39,6 +42,10 @@ function CustomerLanding({customerId}: {customerId: number}) {
     const [customerLoadError, setCustomerLoadError] = useState("");
     const [activeSection, setActiveSection] = useState<"loans" | "information">("loans")
     const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null);
+    // the loan whose details page is open (null = show the table)
+    const [viewingLoan, setViewingLoan] = useState<Loan | null>(null);
+    // the loan whose Schedule Payments screen is open (null = show the table)
+    const [schedulingLoan, setSchedulingLoan] = useState<Loan | null>(null);
     const [frequencyLoanId, setFrequencyLoanId] = useState<number | null>(null);
     const [chosenFrequency, setChosenFrequency] = useState<"weekly" | "biweekly" | "monthly">("monthly");
     const [frequencySaveError, setFrequencySaveError] = useState("");
@@ -102,12 +109,23 @@ function CustomerLanding({customerId}: {customerId: number}) {
         }
     }
 
+    // same as the table's "Make a Payment" button: unscheduled loans pick a frequency first
+    function startPayment(loan: Loan) {
+        if (loan.paymentFrequency === "unscheduled") {
+            setChosenFrequency("monthly");
+            setFrequencyLoanId(frequencyLoanId === loan.id ? null : loan.id);
+        } else {
+            setSelectedLoan(loan);
+        }
+    }
+
     async function continueWithFrequency(loan: Loan) {
         setSavingFrequency(true);
         setFrequencySaveError("");
         try {
             await saveLoanFrequency(loan.id, chosenFrequency);
-            setSelectedLoan({ ...loan, paymentFrequency: chosenFrequency });
+            // the new schedule has a pay-off date now; load it for the payment screen
+            setSelectedLoan({ ...loan, paymentFrequency: chosenFrequency, payoffDate: await getPayoffDate(loan.id) });
             setFrequencyLoanId(null);
             setLoanReloadKey((key) => key + 1);
         } catch (error) {
@@ -143,6 +161,29 @@ function CustomerLanding({customerId}: {customerId: number}) {
             />
         )
     }
+    if (schedulingLoan) {
+        return (
+            <SchedulePayments
+                loan={schedulingLoan}
+                onBack={() => setSchedulingLoan(null)}
+                onSaved={() => {
+                    setSchedulingLoan(null);
+                    setLoanReloadKey((key) => key + 1); // show the new schedule and pay-off date
+                }}/>);
+    }
+    if (viewingLoan) {
+        return (
+            <LoanDetailsPage
+                loan={viewingLoan}
+                customer={{name: customer?.name ?? "", email: customer?.email ?? "", phone: customer?.phone ?? null}}
+                onBack={() => setViewingLoan(null)}
+                actions={[
+                    {label: "Make a Payment", onClick: () => { setViewingLoan(null); startPayment(viewingLoan); }},
+                    {label: "Schedule Payments", onClick: () => { setViewingLoan(null); setSchedulingLoan(viewingLoan); }},
+                ]}
+            />
+        );
+    }
     if (selectedLoan) {
         return (
             <LoanPayment
@@ -155,7 +196,7 @@ function CustomerLanding({customerId}: {customerId: number}) {
     return (
             <main className="customer-shell">
                 <aside className="customer-sidebar" aria-label="Customer navigation">
-                    <div className="customer-sidebar-heading">Bank Portal</div>
+                    <BankLogo size={40} />
                     <nav className="customer-nav">
                         <button type="button" className={activeSection === "loans" ? "customer-nav-button active" : "customer-nav-button"}
                                 aria-current={activeSection === "loans" ? "page" : undefined} onClick={() => setActiveSection("loans")}>My Loans</button>
@@ -171,6 +212,7 @@ function CustomerLanding({customerId}: {customerId: number}) {
                         {customerLoadError && <p role="alert">{customerLoadError}</p>}
                         {loanLoadError && <p role="alert">{loanLoadError}</p>}
                         {!loanLoadError && loans.filter((loan) => loan.amountRemaining > 0).length === 0 && <p>No outstanding loans.</p>}
+                        <div className="customerTableWrap">
                         <table className="loanTable">
                             <thead>
                             <tr>
@@ -180,26 +222,45 @@ function CustomerLanding({customerId}: {customerId: number}) {
                                 <th>Duration<br />(years)</th>
                                 <th>Payment Frequency</th>
                                 <th>Date Created</th>
+                                <th>Pay-off Date</th>
+                                <th>Min. Monthly<br />Payment</th>
                                 <th>Action</th>
                             </tr>
                             </thead>
                             <tbody>
                             {loans.filter((loan) => loan.amountRemaining > 0).map((loan) => (
                                 <Fragment key={loan.id}>
-                                <tr>
+                                <tr
+                                    className="adminLoanRow"
+                                    tabIndex={0}
+                                    aria-label={`Loan of $${loan.amount.toLocaleString()} opened ${formatShortDate(loan.dateCreated)}. Open loan details`}
+                                    onClick={(event) => {
+                                        if ((event.target as HTMLElement).closest("button")) return;
+                                        setViewingLoan(loan);
+                                    }}
+                                    onKeyDown={(event) => {
+                                        if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+                                        event.preventDefault();
+                                        setViewingLoan(loan);
+                                    }}>
                                     <td>${loan.amount.toLocaleString()}</td>
                                     <td>{loan.interest}%</td>
                                     <td>${loan.amountRemaining.toLocaleString()}</td>
                                     <td>{loan.loanDurationYears}</td>
                                     <td>{formatPaymentFrequency(loan.paymentFrequency)}</td>
-                                    <td>{formatLoanDate(loan.dateCreated)}</td>
-                                    <td>
-                                        <button className="payment" onClick={() => loan.paymentFrequency === "unscheduled" ? (setChosenFrequency("monthly"), setFrequencyLoanId(frequencyLoanId === loan.id ? null : loan.id)) : setSelectedLoan(loan)}>
+                                    <td>{formatShortDate(loan.dateCreated)}</td>
+                                    <td>{formatPayoffDate(loan, true)}</td>
+                                    <td>${calculateMinimumMonthlyPayment(loan).toFixed(2)}</td>
+                                    <td className="loan-actions">
+                                        <button className="payment" onClick={() => startPayment(loan)}>
                                             Make a Payment
+                                        </button>
+                                        <button className="payment" onClick={() => setSchedulingLoan(loan)}>
+                                            Schedule
                                         </button>
                                     </td>
                                 </tr>
-                                {frequencyLoanId === loan.id && <tr className="loan-frequency-row"><td colSpan={7}>
+                                {frequencyLoanId === loan.id && <tr className="loan-frequency-row"><td colSpan={9}>
                                     <div className="loan-frequency-picker">
                                         <label htmlFor={`frequency-${loan.id}`}>Choose payment frequency</label>
                                         <select id={`frequency-${loan.id}`} value={chosenFrequency} onChange={(event) => setChosenFrequency(event.currentTarget.value as typeof chosenFrequency)}>
@@ -214,6 +275,7 @@ function CustomerLanding({customerId}: {customerId: number}) {
                             ))}
                             </tbody>
                         </table>
+                        </div>
                     </section> : <section className="userInfoPanel customer-content">
                         <h2>Customer Information</h2>
                         {customerLoadError && <p role="alert">{customerLoadError}</p>}
@@ -246,6 +308,171 @@ function CustomerLanding({customerId}: {customerId: number}) {
                 </div>
             </main>
     )
+}
+
+type ScheduleFrequency = "weekly" | "biweekly" | "monthly";
+
+// Monthly payments are limited to days 1-28 so every month has that date.
+const LAST_MONTHLY_DAY = 28;
+
+function parseIsoDate(date: string): Date {
+    const [year, month, day] = date.split("-").map(Number);
+    return new Date(year, month - 1, day);
+}
+
+// move a monthly default like the 30th back to the 28th
+function clampMonthlyDay(date: string): string {
+    const parsed = parseIsoDate(date);
+    if (parsed.getDate() > LAST_MONTHLY_DAY) parsed.setDate(LAST_MONTHLY_DAY);
+    return todayIso(parsed);
+}
+
+// null when the date is OK, otherwise a message to show (same rules the backend checks)
+function validateScheduleDate(date: string, frequency: ScheduleFrequency): string | null {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Choose a date for the first payment.";
+    if (date < todayIso()) return "The first payment date can't be in the past.";
+    if (frequency === "monthly" && parseIsoDate(date).getDate() > LAST_MONTHLY_DAY)
+        return `Monthly payments must be on day 1-${LAST_MONTHLY_DAY} so the date exists every month.`;
+    return null;
+}
+
+function ordinal(day: number): string {
+    const suffix = day % 100 >= 11 && day % 100 <= 13 ? "th"
+        : day % 10 === 1 ? "st" : day % 10 === 2 ? "nd" : day % 10 === 3 ? "rd" : "th";
+    return `${day}${suffix}`;
+}
+
+// "Repeats on the 15th of every month" / "Repeats every Friday" / "Repeats every other Friday"
+function describeRecurrence(date: string, frequency: ScheduleFrequency): string {
+    const parsed = parseIsoDate(date);
+    const weekday = parsed.toLocaleDateString(undefined, { weekday: "long" });
+    const first = formatLoanDate(date);
+    if (frequency === "monthly") return `Repeats on the ${ordinal(parsed.getDate())} of every month, starting ${first}.`;
+    if (frequency === "biweekly") return `Repeats every other ${weekday}, starting ${first}.`;
+    return `Repeats every ${weekday}, starting ${first}.`;
+}
+
+// Screen for creating or changing a loan's automatic payment schedule.
+// Shows the minimum for the chosen frequency (the same minimum the backend enforces).
+function SchedulePayments({ loan, onBack, onSaved }: { loan: Loan; onBack: () => void; onSaved: () => void }) {
+    const isNew = loan.paymentFrequency === "unscheduled";
+    const [frequency, setFrequency] = useState<ScheduleFrequency>(isNew ? "monthly" : loan.paymentFrequency as ScheduleFrequency);
+    const minimum = calculateScheduleMinimum(loan, frequency);
+    // start with the current scheduled amount, or the minimum for a new schedule
+    const [amount, setAmount] = useState(() =>
+        (loan.scheduledPaymentAmount ?? calculateScheduleMinimum(loan, frequency) ?? 0).toFixed(2));
+    // first payment date: the schedule repeats on this date (monthly) or this weekday (weekly / bi-weekly).
+    // Starts at the current next payment date if it hasn't passed, otherwise one period from today.
+    const [startDate, setStartDate] = useState(() =>
+        !isNew && loan.nextPaymentDate && loan.nextPaymentDate >= todayIso()
+            ? loan.nextPaymentDate
+            : clampMonthlyDay(nextPaymentDateFromToday(frequency)));
+    const [error, setError] = useState("");
+    const [saving, setSaving] = useState(false);
+
+    async function handleSave(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        setError("");
+        const value = Number(amount);
+        if (minimum === null) {
+            setError("This loan's term has ended, so payments can't be scheduled.");
+            return;
+        }
+        if (!Number.isFinite(value) || value < minimum) {
+            setError(`Payment must be at least $${minimum.toFixed(2)}`);
+            return;
+        }
+        if (value > loan.amountRemaining) {
+            setError(`Payment can't be more than the remaining balance of $${loan.amountRemaining.toFixed(2)}`);
+            return;
+        }
+        if (!/^\d+(\.\d{1,2})?$/.test(amount.trim())) {
+            setError("Payment can have at most 2 decimal places");
+            return;
+        }
+
+        const dateError = validateScheduleDate(startDate, frequency);
+        if (dateError) {
+            setError(dateError);
+            return;
+        }
+
+        setSaving(true);
+        try {
+            await saveSchedule(loan, frequency, value, startDate);
+            onSaved();
+        } catch (saveError) {
+            setError(saveError instanceof Error ? saveError.message : "Could not save the payment schedule");
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    return (
+        <main>
+            <div className="page loanPage">
+                <LoanInfo loan={loan} />
+
+                <form className="customer-payment schedule-form" onSubmit={handleSave}>
+                    <h2>{isNew ? "Set up automatic payments" : "Change automatic payments"}</h2>
+
+                    <label htmlFor="scheduleFrequency">How often</label>
+                    <select id="scheduleFrequency" value={frequency}
+                            onChange={(event) => setFrequency(event.currentTarget.value as ScheduleFrequency)}>
+                        <option value="monthly">Monthly</option>
+                        <option value="biweekly">Bi-weekly (every 2 weeks)</option>
+                        <option value="weekly">Weekly</option>
+                    </select>
+
+                    <p className="schedule-minimum">
+                        {minimum === null
+                            ? "This loan's term has ended, so payments can't be scheduled."
+                            : <>Minimum {formatPaymentFrequency(frequency).toLowerCase()} payment: <strong>${minimum.toFixed(2)}</strong></>}
+                    </p>
+
+                    <label htmlFor="scheduleStartDate">
+                        {frequency === "monthly" ? "Payment date (first payment)" : "Payment day (first payment)"}
+                    </label>
+                    <input
+                        id="scheduleStartDate"
+                        type="date"
+                        min={todayIso()}
+                        required
+                        value={startDate}
+                        onChange={(event) => setStartDate(event.currentTarget.value)}
+                    />
+                    <p className="schedule-minimum">
+                        {validateScheduleDate(startDate, frequency) ?? describeRecurrence(startDate, frequency)}
+                    </p>
+
+                    <label htmlFor="scheduleAmount">Payment amount</label>
+                    <div className="customer-payment-row">
+                        <input
+                            id="scheduleAmount"
+                            type="number"
+                            min={minimum ?? undefined}
+                            max={loan.amountRemaining}
+                            step="0.01"
+                            required
+                            value={amount}
+                            onChange={(event) => setAmount(event.currentTarget.value)}
+                        />
+                        <button type="button" className="customer-minimum" disabled={minimum === null}
+                                onClick={() => minimum !== null && setAmount(minimum.toFixed(2))}>
+                            Use minimum
+                        </button>
+                        <button type="submit" className="payment" disabled={saving || minimum === null}>
+                            {saving ? "Saving..." : "Save schedule"}
+                        </button>
+                    </div>
+                </form>
+
+                {error && <p role="alert" className="customer-error">{error}</p>}
+
+                <button className="button back" onClick={onBack}>Back</button>
+            </div>
+        </main>
+    );
 }
 
 //display page to user displaying selected loan information
@@ -366,6 +593,8 @@ function LoanInfo({loan, onMakePayment,}: { loan: Loan; onMakePayment?: () => vo
             <p><span>Loan duration</span><strong>{loan.loanDurationYears} years</strong></p>
             <p><span>Payment frequency</span><strong>{formatPaymentFrequency(loan.paymentFrequency)}</strong></p>
             <p><span>Opened</span><strong>{formatLoanDate(loan.dateCreated)}</strong></p>
+            <p><span>Estimated pay-off date</span><strong>{formatPayoffDate(loan)}</strong></p>
+            <p><span>Minimum monthly payment</span><strong>${calculateMinimumMonthlyPayment(loan).toFixed(2)}</strong></p>
 
             {/*Payment button for selected loan*/}
             {onMakePayment && (

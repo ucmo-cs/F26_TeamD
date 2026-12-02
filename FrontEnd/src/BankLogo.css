@@ -1,0 +1,60 @@
+.bank-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: #f4f1e8;
+    user-select: none;
+}
+
+.bank-logo-emblem {
+    flex: none;
+    filter: drop-shadow(0 2px 6px rgb(0 0 0 / 35%));
+}
+
+.bank-logo-wordmark {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.05;
+    text-align: left;
+}
+
+.bank-logo-name {
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.bank-logo-suffix {
+    color: #e6b450;
+    font-family: 'DM Sans', system-ui, sans-serif;
+    font-size: 0.62em;
+    font-weight: 700;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+}
+
+/* Corner logo shown on every page (top-left; Back buttons sit top-right). */
+.bank-logo.bank-logo-corner {
+    position: absolute;
+    top: 14px;
+    left: 18px;
+    z-index: 5;
+}
+
+/* Pages that already show the logo in their own layout hide the corner one:
+   the login / first-password card and the customer portal sidebar. */
+body:has(.login-form) .bank-logo-corner,
+body:has(.customer-sidebar) .bank-logo-corner {
+    display: none;
+}
+
+/* Logo at the top of the login card */
+.login-form .bank-logo {
+    align-self: center;
+    margin-bottom: 18px;
+}
+
+/* Logo in the customer sidebar, replacing the old "Bank Portal" text */
+.customer-sidebar .bank-logo {
+    padding: 0 8px 28px;
+}

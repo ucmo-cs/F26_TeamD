@@ -1,10 +1,12 @@
-import {Fragment, useEffect, useState, type FormEvent} from "react"
+import {useEffect, useState, type FormEvent} from "react"
 import "./CustomerPortal.css"
 import "./AdminPortal.css"
 import App from "./App"
+import LoanDetailsPage from "./LoanDetailsPage.tsx"
 import {
     calculateMinimumPayment,
     formatLoanDate,
+    formatShortDate,
     processPayment,
     type Loan,
     type PaymentFrequency,
@@ -15,7 +17,7 @@ const ADMIN_API_URL = "http://localhost:8081/api/admin";
 // shape of a loan as returned by GET /api/admin/unpaid-loans
 type ApiUnpaidLoan = {
     loanId: number;
-    customer: { customerId: number; name: string; email: string };
+    customer: { customerId: number; name: string; email: string; phone: string | null };
     originalAmount: number;
     remainingBalance: number;
     interestRate: number;
@@ -26,6 +28,8 @@ type ApiUnpaidLoan = {
 type ApiSchedule = {
     loan: { loanId: number };
     frequency: string;
+    paymentAmount: number;
+    nextPaymentDate: string | null;
 };
 
 // front-end shape used by the table
@@ -34,12 +38,16 @@ type UnpaidLoan = {
     customerId: number;
     customerName: string;
     customerEmail: string;
+    customerPhone: string | null;
     amount: number;
     interest: number;
     amountRemaining: number;
     loanDurationYears: number;
     paymentFrequency: string;
     dateCreated: string;
+    // from the loan's payment schedule; null when it has none
+    scheduledPaymentAmount: number | null;
+    nextPaymentDate: string | null;
 };
 
 type ExistingCustomer = {
@@ -48,7 +56,7 @@ type ExistingCustomer = {
     email: string;
 };
 
-type LoanSortKey = "customerName" | "customerEmail" | "amount" | "amountRemaining" | "interest" | "loanDurationYears" | "paymentFrequency" | "dateCreated";
+type LoanSortKey = "customerName" | "customerEmail" | "amount" | "amountRemaining" | "interest" | "paymentFrequency" | "dateCreated";
 
 function toUnpaidLoan(loan: ApiUnpaidLoan, schedule?: ApiSchedule): UnpaidLoan {
     const frequency = schedule?.frequency.toUpperCase();
@@ -57,6 +65,7 @@ function toUnpaidLoan(loan: ApiUnpaidLoan, schedule?: ApiSchedule): UnpaidLoan {
         customerId: loan.customer.customerId,
         customerName: loan.customer.name,
         customerEmail: loan.customer.email,
+        customerPhone: loan.customer.phone,
         amount: Number(loan.originalAmount),
         interest: Number(loan.interestRate) * 100,
         amountRemaining: Number(loan.remainingBalance),
@@ -65,6 +74,8 @@ function toUnpaidLoan(loan: ApiUnpaidLoan, schedule?: ApiSchedule): UnpaidLoan {
             : frequency === "BIWEEKLY" ? "Bi-weekly"
                 : frequency === "MONTHLY" ? "Monthly" : "Unscheduled",
         dateCreated: loan.loanDate,
+        scheduledPaymentAmount: schedule ? Number(schedule.paymentAmount) : null,
+        nextPaymentDate: schedule?.nextPaymentDate ?? null,
     };
 }
 
@@ -82,6 +93,8 @@ function toPaymentLoan(loan: UnpaidLoan): Loan {
         dateCreated: loan.dateCreated,
         loanDurationYears: loan.loanDurationYears,
         paymentFrequency: frequency,
+        scheduledPaymentAmount: loan.scheduledPaymentAmount ?? undefined,
+        nextPaymentDate: loan.nextPaymentDate,
     };
 }
 
@@ -110,7 +123,8 @@ function AdminLanding({adminName}: {adminName: string}) {
     const [showNewLoanForm, setShowNewLoanForm] = useState(false)
     // the loan the admin is making a payment on (null = show the table)
     const [payingLoan, setPayingLoan] = useState<UnpaidLoan | null>(null)
-    const [expandedLoanId, setExpandedLoanId] = useState<number | null>(null)
+    // the loan whose details page is open (null = show the table)
+    const [viewingLoan, setViewingLoan] = useState<UnpaidLoan | null>(null)
     const [sortKey, setSortKey] = useState<LoanSortKey>("customerName")
     const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
     // bump this to re-fetch loans (e.g. after creating a loan)
@@ -169,8 +183,20 @@ function AdminLanding({adminName}: {adminName: string}) {
                 onBack={() => setPayingLoan(null)}
                 onPaid={() => {
                     setPayingLoan(null);
+                    setViewingLoan(null); // its balance is out of date; go back to the refreshed table
                     setLoanReloadKey((key) => key + 1); // show the new balance
                 }}
+            />
+        )
+    }
+
+    if (viewingLoan) {
+        return (
+            <LoanDetailsPage
+                loan={toPaymentLoan(viewingLoan)}
+                customer={{name: viewingLoan.customerName, email: viewingLoan.customerEmail, phone: viewingLoan.customerPhone}}
+                onBack={() => setViewingLoan(null)}
+                actions={[{label: "Make a Payment", onClick: () => setPayingLoan(viewingLoan)}]}
             />
         )
     }
@@ -190,7 +216,7 @@ function AdminLanding({adminName}: {adminName: string}) {
                     New Loan
                 </button>
 
-                <section>
+                <section className="adminTableSection">
                     {loanLoadError && <p role="alert" className="customer-error">{loanLoadError}</p>}
                     {loading && <p className="adminStatus">Loading loans...</p>}
                     {!loading && !loanLoadError && loans.length === 0 && (
@@ -198,13 +224,14 @@ function AdminLanding({adminName}: {adminName: string}) {
                     )}
 
                     {loans.length > 0 && (
+                        <div className="adminTableWrap">
                         <table className="loanTable">
                             <thead>
                             <tr>
                                 {([
                                     ["customerName", "Customer name"], ["customerEmail", "Email"], ["amount", "Loan Amount"],
                                     ["amountRemaining", "Outstanding Balance"], ["interest", "Interest"],
-                                    ["loanDurationYears", "Duration"], ["paymentFrequency", "Frequency"], ["dateCreated", "Date Created"],
+                                    ["paymentFrequency", "Frequency"], ["dateCreated", "Date Created"],
                                 ] as [LoanSortKey, string][]).map(([key, label]) => (
                                     <th key={key} aria-sort={sortKey === key ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}>
                                         <button type="button" className="adminSortButton" onClick={() => chooseSort(key)}>
@@ -217,29 +244,28 @@ function AdminLanding({adminName}: {adminName: string}) {
                             </thead>
                             <tbody>
                             {sortedLoans.map((loan) => (
-                                <Fragment key={loan.id}>
                                 <tr
+                                    key={loan.id}
                                     className="adminLoanRow"
                                     tabIndex={0}
-                                    aria-expanded={expandedLoanId === loan.id}
-                                    aria-label={`${loan.customerName}, loan ${loan.id}. ${expandedLoanId === loan.id ? "Collapse" : "Expand"} loan details`}
+                                    aria-label={`${loan.customerName}, loan ${loan.id}. Open loan details`}
                                     onClick={(event) => {
                                         if ((event.target as HTMLElement).closest("button")) return;
-                                        setExpandedLoanId(expandedLoanId === loan.id ? null : loan.id);
+                                        setViewingLoan(loan);
                                     }}
                                     onKeyDown={(event) => {
                                         if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
                                         event.preventDefault();
-                                        setExpandedLoanId(expandedLoanId === loan.id ? null : loan.id);
+                                        setViewingLoan(loan);
                                     }}>
                                     <td>{loan.customerName}</td>
-                                    <td>{loan.customerEmail}</td>
+                                    {/* <wbr> lets a long email wrap at the "@" instead of mid-word */}
+                                    <td>{loan.customerEmail.split("@")[0]}<wbr />{loan.customerEmail.includes("@") && "@" + loan.customerEmail.split("@").slice(1).join("@")}</td>
                                     <td>${loan.amount.toLocaleString()}</td>
                                     <td>${loan.amountRemaining.toLocaleString()}</td>
                                     <td>{loan.interest}%</td>
-                                    <td>{loan.loanDurationYears}</td>
                                     <td>{loan.paymentFrequency}</td>
-                                    <td>{formatLoanDate(loan.dateCreated)}</td>
+                                    <td>{formatShortDate(loan.dateCreated)}</td>
                                     <td>
                                         <button
                                             type="button"
@@ -249,30 +275,10 @@ function AdminLanding({adminName}: {adminName: string}) {
                                         </button>
                                     </td>
                                 </tr>
-                                {expandedLoanId === loan.id && (
-                                    <tr className="adminLoanDetailsRow">
-                                        <td colSpan={9}>
-                                            <div className="adminLoanDetailsTile">
-                                                <dl className="adminLoanDetails">
-                                                    <div><dt>Loan ID</dt><dd>{loan.id}</dd></div>
-                                                    <div><dt>Customer</dt><dd>{loan.customerName}</dd></div>
-                                                    <div><dt>Email</dt><dd>{loan.customerEmail}</dd></div>
-                                                    <div><dt>Original amount</dt><dd>${loan.amount.toLocaleString()}</dd></div>
-                                                    <div><dt>Outstanding balance</dt><dd>${loan.amountRemaining.toLocaleString()}</dd></div>
-                                                    <div><dt>Interest rate</dt><dd>{loan.interest}%</dd></div>
-                                                    <div><dt>Loan duration</dt><dd>{loan.loanDurationYears} years</dd></div>
-                                                    <div><dt>Payment frequency</dt><dd>{loan.paymentFrequency}</dd></div>
-                                                    <div><dt>Date opened</dt><dd>{formatLoanDate(loan.dateCreated)}</dd></div>
-                                                    <div><dt>Minimum payment</dt><dd>${calculateMinimumPayment(toPaymentLoan(loan)).toFixed(2)}</dd></div>
-                                                </dl>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                )}
-                                </Fragment>
                             ))}
                             </tbody>
                         </table>
+                        </div>
                     )}
                 </section>
 

@@ -59,38 +59,6 @@
     outline: 2px solid skyblue;
     outline-offset: -2px;
 }
-.adminLoanDetailsRow td
-{
-    padding: 16px !important;
-    background: #252730;
-    white-space: normal !important;
-}
-.adminLoanDetailsTile
-{
-    padding: 18px;
-    border: 1px solid #555;
-    border-radius: 10px;
-    background: #2e303a;
-    text-align: left;
-}
-.adminLoanDetails
-{
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 14px 20px;
-    margin: 0;
-}
-.adminLoanDetails dt
-{
-    color: #aaa;
-    font-size: 0.75rem;
-}
-.adminLoanDetails dd
-{
-    margin: 2px 0 0;
-    color: lightgray;
-    font-variant-numeric: tabular-nums;
-}
 .loanTable .adminSortButton {
     display: inline;
     width: auto;
@@ -115,4 +83,62 @@
 .page.loanPage .loanBox h1 {
     line-height: 1.4;
     margin-bottom: 24px;
+}
+
+/* Admin loan table: fit the page instead of a fixed ~1100px width.
+   Cells may wrap; the wrapper scrolls sideways only if the window is narrower still. */
+.adminTableSection
+{
+    width: 100%;
+}
+.adminTableWrap
+{
+    width: min(100%, 1100px);
+    margin: 24px auto;
+    overflow-x: auto;
+}
+.adminTableWrap .loanTable
+{
+    width: 100%;
+    min-width: min-content; /* never clip columns; the wrapper scrolls instead */
+    margin: 0;
+}
+.adminTableWrap .loanTable th,
+.adminTableWrap .loanTable td
+{
+    padding: 10px 7px;
+    white-space: normal;
+}
+.adminTableWrap .loanTable td:nth-child(2)
+{
+    overflow-wrap: break-word;
+}
+.adminTableWrap .loanTable td:nth-child(3),
+.adminTableWrap .loanTable td:nth-child(4),
+.adminTableWrap .loanTable td:nth-child(8),
+.adminTableWrap .loanTable td:nth-child(9)
+{
+    white-space: nowrap;
+}
+
+/* Admin loan details page (opened by clicking a table row) */
+.loanBox.adminLoanDetailsBox
+{
+    width: min(560px, calc(100% - 48px));
+}
+.adminLoanDetailsBox h2
+{
+    margin: 24px 0 4px;
+    color: var(--accent);
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+.adminLoanDetailsActions
+{
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 32px;
 }

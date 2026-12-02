@@ -71,7 +71,7 @@ class DemoApplicationTests {
 
     @Test
     void rejectsCustomerNameWithPartOverFiftyCharacters() {
-        assertInvalidCustomerName("JJJJJJJJJJOOOOOOOOOOHHHHHHHHHHNNNNNNNNNN DOE");
+        assertInvalidCustomerName("JJJJJJJJJJOOOOOOOOOOHHHHHHHHHHNNNNNNNNNNNNNNNNNNNNNN DOE");
     }
 
     @Test
@@ -185,6 +185,7 @@ class DemoApplicationTests {
     {
         Loan loan = new Loan();
         loan.setLoanId(1);
+        loan.setOriginalAmount(loanValue);
         loan.setRemainingBalance(loanValue);
         loan.setInterestRate(BigDecimal.valueOf(0.05));
         loan.setLoanTermMonths(12);

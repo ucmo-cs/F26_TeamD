@@ -137,6 +137,11 @@ public class LoanService {
     // POST: Apply a payment to a loan
     // The backend subtracts the amount itself, so the client can't set an arbitrary balance.
     // The minimum payment is checked on the frontend (CustomerPortal / LoanService.tsx).
+    // Uses the loan's saved schedule frequency, or MONTHLY if there is none.
+    public Loan makePayment(Integer id, BigDecimal amount) {
+        return makePayment(id, amount, null);
+    }
+
     public Loan makePayment(Integer id, BigDecimal amount, String requestedFrequency) {
 
         // Find the existing loan
